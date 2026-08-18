@@ -1,23 +1,23 @@
 $ fastmatch_bench --threads 2 --symbols 4 --orders 1000000
 config: threads=2 symbols=4 orders=1000000 book_capacity=251024 rate=unpaced
-elapsed:        0.28 s
-throughput:     3634221.23 orders/sec
-trades:         801431
-latency mean:   27.28 us
-latency p50:    0.55 us
-latency p75:    0.82 us
-latency p90:    2.52 us
-latency p99:    861.22 us
-latency max:    3305.97 us
+elapsed:        0.30 s
+throughput:     3361846.06 orders/sec
+trades:         801571
+latency mean:   5.04 us
+latency p50:    0.68 us
+latency p75:    1.02 us
+latency p90:    3.62 us
+latency p99:    110.90 us
+latency max:    489.28 us
 
 $ fastmatch_bench --threads 2 --symbols 4 --orders 500000 --rate 1000000
 config: threads=2 symbols=4 orders=500000 book_capacity=126024 rate=1000000/s
 elapsed:        0.50 s
-throughput:     999217.04 orders/sec
-trades:         400927
-latency mean:   2.66 us
-latency p50:    0.51 us
-latency p75:    0.64 us
-latency p90:    0.90 us
-latency p99:    42.33 us
-latency max:    1068.61 us
+throughput:     999708.35 orders/sec
+trades:         400819
+latency mean:   5.95 us
+latency p50:    0.57 us
+latency p75:    0.72 us
+latency p90:    0.99 us
+latency p99:    72.45 us
+latency max:    3678.95 us

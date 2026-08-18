@@ -46,7 +46,7 @@ ctest --test-dir build --output-on-failure
 | `include/MatchingEngine.h`, `src/MatchingEngine.cpp` | symbol registry, threading, validation, sinks |
 | `src/main.cpp` | `fastmatch` CLI |
 | `src/benchmark.cpp` | `fastmatch_bench` load generator |
-| `tests/test_engine.cpp` | unit tests (87 assertions) |
+| `tests/test_engine.cpp` | unit tests (121 assertions, 25 cases) |
 | `data/` | sample input, sample output, sample benchmark output |
 
 ---
@@ -188,6 +188,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ./build/fastmatch data/sample_input.txt    # replay a script
 echo 'NEW 1 100 AAPL BUY LIMIT 99.50 10' | ./build/fastmatch      # pipe one command
 ./build/fastmatch --symbols BTC,ETH --depth 3                     # your own symbols
+./build/fastmatch data/sample_input.txt --log exec.log            # also write an execution log
 ./build/fastmatch --help                                          # full reference
 ```
 
@@ -214,6 +215,10 @@ rejected with `UNKNOWN_SYMBOL`. `QUIT` or Ctrl-D shuts the engine down cleanly.
 | `SNAPSHOT` | `<symbol> <file>` |
 | `RESTORE` | `<symbol> <file>` |
 | `HELP` / `QUIT` | — |
+
+`--log FILE` appends one line per execution — `ts_ns symbol price qty taker_order taker_client
+maker_order maker_client` — for an execution log independent of the terminal output.
+`data/sample_execution.log` is the sample session's.
 
 * **orderid** — yours to choose, and unique across *all* symbols, forever. Reusing one gets
   `DUPLICATE_ORDER_ID`.
@@ -449,6 +454,77 @@ The output is byte-for-byte reproducible, which makes it usable as a regression 
 
 ---
 
+## Requirements coverage
+
+Every requirement from the specification, where it is implemented, and the test that holds it in
+place. `tests/test_engine.cpp` is 121 assertions across 25 cases; run them with
+`ctest --test-dir build --output-on-failure`.
+
+### Functional
+
+| Requirement | Implementation | Test |
+|---|---|---|
+| Multiple symbols, independent books | `CMatchingEngine` lane per symbol | `TestEngineMultiSymbolIsolation` |
+| Limit order | `COrderBook::Add`, remainder rests | `TestPartialFillRests`, `TestNoCrossNoTrade` |
+| Market order | price ignored, remainder dropped | `TestMarketOrder`, `TestEngineMarketAndIoc` |
+| IOC order | matches, remainder dropped | `TestIocOrder`, `TestEngineMarketAndIoc` |
+| Cancel order | `COrderBook::Cancel` | `TestCancel`, `TestCancelCompletedOrder` |
+| Modify order | `COrderBook::Modify` | `TestModifyQtyDown/QtyUp/PriceResetsPriority`, `TestModifyCanTrade` |
+| BUY / SELL sides | `ESide` | `TestPricePriority`, `TestAskSidePriority` |
+| Order fields incl. remaining qty and ns timestamp | `tagOrder`, stamped in `Submit` | `TestEngineStampsOrderFields` |
+| Globally unique order ids | sharded registry in `CMatchingEngine` | `TestEngineValidation`, `TestDuplicateInBook` |
+| Price-time priority | ordered `std::map` + FIFO per level | `TestTimePriority`, `TestPricePriority`, `TestAskSidePriority` |
+| Trade price = resting order's price | `COrderBook::MatchAgainst` | `TestPricePriority`, `TestAskSidePriority` |
+| Partial / multiple / complete fills | `COrderBook::MatchAgainst` | `TestPartialFillRests`, `TestMarketOrder`, `TestTimePriority` |
+| Price modification resets time priority | cancel + re-add with new timestamp | `TestModifyPriceResetsPriority` |
+| Quantity decrease retains priority | in-place mutation | `TestModifyQtyDownKeepsPriority` |
+| Quantity increase resets priority | cancel + re-add | `TestModifyQtyUpResetsPriority` |
+| Cancelling a completed order is ignored | `Cancel` returns `UNKNOWN_ORDER` | `TestCancelCompletedOrder` |
+
+### Additional
+
+| Requirement | Implementation | Test |
+|---|---|---|
+| Self-trade prevention | skip-and-continue in `MatchAgainst` | `TestSelfTradePrevention` |
+| Multi-symbol order books | one `COrderBook` per lane | `TestEngineMultiSymbolIsolation` |
+| Market data after every book change | `SetMarketDataSink`, called in `Process` | CLI `MD` lines in `data/sample_output.txt` |
+| Complete order book snapshots | `COrderBook::SaveSnapshot` | `TestSnapshotRoundTrip`, `TestEngineSnapshotRecovery` |
+| Snapshot recovery | `COrderBook::LoadSnapshot` | `TestSnapshotRoundTrip` (priority preserved), `TestEngineSnapshotRecovery` |
+| Execution logging | `SetTradeSink`; CLI `--log FILE` | `TestEngineMarketAndIoc` (trade counts), `data/sample_execution.log` |
+| Proper error handling | `EStatus` on every path, no exceptions | see the table below |
+
+### Error handling
+
+Every status is asserted by a test; the CLI prints the code with a plain-English reason.
+
+| Invalid request | Status | Test |
+|---|---|---|
+| Duplicate order id | `DUPLICATE_ORDER_ID` | `TestEngineValidation`, `TestDuplicateInBook` |
+| Invalid price (zero or negative) | `INVALID_PRICE` | `TestEngineValidation`, `TestModifyErrors` |
+| Invalid quantity (zero) | `INVALID_QUANTITY` | `TestEngineValidation`, `TestModifyErrors` |
+| Unknown symbol | `UNKNOWN_SYMBOL` | `TestEngineValidation`, `TestEngineSnapshotRecovery` |
+| Invalid order type | `INVALID_ORDER_TYPE` | `TestEngineInvalidOrderType` |
+| Cancelling an unknown order | `UNKNOWN_ORDER` | `TestCancel`, `TestEngineValidation` |
+| Modifying an unknown order | `UNKNOWN_ORDER` | `TestModifyErrors`, `TestEngineValidation` |
+| Order book at capacity | `BOOK_FULL` | `TestBookFull` |
+
+### Deliverables
+
+| Deliverable | Where |
+|---|---|
+| Complete C++20 source | `include/`, `src/`, `tests/` |
+| CMakeLists.txt | `CMakeLists.txt` — one configure/build, no network, no external dependencies |
+| Overall architecture | [Architecture](#architecture) |
+| Data structures used | [Data structures](#data-structures) |
+| Time and space complexity | [Complexity](#complexity) |
+| Threading model | [Threading model](#threading-model) |
+| Design decisions and trade-offs | [Design decisions and trade-offs](#design-decisions-and-trade-offs) |
+| Unit tests covering edge cases | `tests/test_engine.cpp`, run by CTest |
+| Benchmark: orders/sec, mean, P50, P75, P90, P99, max | `src/benchmark.cpp`, [Benchmark](#benchmark) |
+| Sample input and output files | `data/sample_input.txt`, `data/sample_output.txt`, `data/sample_execution.log`, `data/sample_benchmark.txt` |
+
+---
+
 ## Benchmark
 
 ```
@@ -466,27 +542,27 @@ IOC / 5 % market, prices in a 2-point band so roughly 80 % of orders trade:
 | | saturation (unpaced) | paced at 1 M orders/sec |
 |---|---|---|
 | config | 2 producers, 4 symbols, 1 M orders | 2 producers, 4 symbols, 500 K orders |
-| throughput | **3 634 221 orders/sec** | 999 217 orders/sec |
-| mean | 27.28 µs | **2.66 µs** |
-| p50 | 0.55 µs | **0.51 µs** |
-| p75 | 0.82 µs | **0.64 µs** |
-| p90 | 2.52 µs | **0.90 µs** |
-| p99 | 861.22 µs | **42.33 µs** |
-| max | 3 305.97 µs | 1 068.61 µs |
+| orders processed / sec | **3 361 846** | 999 708 |
+| mean latency | 5.04 µs | 5.95 µs |
+| P50 | 0.68 µs | **0.57 µs** |
+| P75 | 1.02 µs | **0.72 µs** |
+| P90 | 3.62 µs | **0.99 µs** |
+| P99 | 110.90 µs | **72.45 µs** |
+| maximum | 489.28 µs | 3 678.95 µs |
 
 Read the two columns as two different questions. Unpaced answers *how many orders per second can
 this engine absorb* — producers outrun the matchers, queues fill, and the latency column is mostly
 queueing delay. Paced answers *what does a request cost when the engine is not saturated*.
 
-The remaining tail (p99 ≈ 42 µs, max ≈ 1 ms) is scheduler noise, not matching work: with spinning
-matching threads, any preemption parks a whole symbol for a scheduling quantum. Raising
-`symbols` past the core count makes it much worse — 4 producers + 8 symbols on 8 cores pushes p99
-to ~3 ms at the same throughput. Pinning matching threads to dedicated cores is the standard fix
+The remaining tail (P99 in the tens of µs, an occasional millisecond maximum) is scheduler noise,
+not matching work: with spinning matching threads, any preemption parks a whole symbol for a
+scheduling quantum. Raising `symbols` past the core count makes it much worse — 4 producers +
+8 symbols on 8 cores pushes P99 to ~3 ms at the same throughput. Pinning matching threads to dedicated cores is the standard fix
 and the next thing to do if the tail matters.
 
 **Free cores are part of the configuration, not a nicety.** Repeating the identical runs on the
 same box with a load average of ~4 (background services, nothing to do with the engine) drops
-saturation throughput from 3.6 M to **1.0 M orders/sec** and pushes the paced p90 from 0.9 µs into
+saturation throughput from 3.4 M to **1.0 M orders/sec** and pushes the paced P90 from 1 µs into
 the millisecond range. Spin-waiting buys wake-up latency by assuming the core is there; when it is
 not, the symbol simply stops until it is rescheduled. Expect the table above to reproduce only on
 a quiet machine, and treat a busy host as the condition that argues for condition variables or
@@ -535,16 +611,25 @@ steady state come from `std::map` node insertion when a brand-new price level ap
 
 ## Tests
 
-`ctest --test-dir build --output-on-failure` — 87 assertions across 21 cases:
+`ctest --test-dir build --output-on-failure` — 121 assertions across 25 cases:
 
-price-time priority within a level, best-price priority on both sides, trade-at-resting-price,
-partial fill resting the remainder, no-cross-no-trade, market sweeping multiple levels, market on
-an empty book, IOC cancelling its remainder, self-trade skip-and-continue, cancel, double cancel,
-cancel of a completed order, cancel of an unknown id, modify quantity down keeping priority,
-modify quantity up losing it, modify price losing it, modify that trades immediately, modify
-errors, duplicate order id, pool exhaustion, snapshot round trip including time priority, engine
-validation of all seven error statuses, multi-symbol isolation, and a 4-producer concurrency test
-asserting that every resting order is consumed exactly once.
+**Matching** — price-time priority within a level, best-price priority on both sides,
+trade-at-resting-price, partial fill resting the remainder, no-cross-no-trade, market sweeping
+multiple levels, market on an empty book, IOC cancelling its remainder, self-trade
+skip-and-continue.
+
+**Order lifecycle** — cancel, double cancel, cancel of a completed order, cancel of an unknown id,
+modify quantity down keeping priority, modify quantity up losing it, modify price losing it,
+modify that trades immediately, modify errors.
+
+**Engine** — all eight `EStatus` values including `INVALID_ORDER_TYPE` and `BOOK_FULL`, every
+required order field stamped on acceptance (symbol, remaining quantity, nanosecond timestamp,
+market orders carrying no price), MARKET and IOC never resting through the engine, multi-symbol
+isolation, and a 4-producer concurrency test asserting every resting order is consumed exactly
+once.
+
+**Recovery** — snapshot round trip preserving depth *and* time priority, and a snapshot written by
+one engine restored into another.
 
 The suite is also clean under ThreadSanitizer:
 
