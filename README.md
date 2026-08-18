@@ -13,6 +13,18 @@ ctest --test-dir build --output-on-failure
 ./build/fastmatch_bench --threads 2 --symbols 4 --orders 1000000
 ```
 
+### Checking the whole submission in one command
+
+```
+./verify.sh          # build, unit tests, sample session, execution log, errors, benchmark
+./verify.sh --tsan   # the same, plus a ThreadSanitizer run of the test suite
+```
+
+It builds from scratch with the provided `CMakeLists.txt` and fails loudly on a compiler warning,
+a failing assertion, output that does not match `data/sample_output.txt`, output that is not
+identical across two runs, a missing execution log, an unreported rejection, or a benchmark that
+omits any required metric. Exit status is the number of failed checks.
+
 ---
 
 ## Architecture
