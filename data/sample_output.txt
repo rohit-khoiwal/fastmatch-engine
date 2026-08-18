@@ -1,0 +1,69 @@
+ACK      #1     AAPL  BUY  LIMIT     99.5000 x   100
+MD       AAPL  bid    99.5000 x   100   ask                 --
+ACK      #2     AAPL  BUY  LIMIT     99.0000 x   200
+MD       AAPL  bid    99.5000 x   100   ask                 --
+ACK      #3     AAPL  SELL LIMIT    100.5000 x   150
+MD       AAPL  bid    99.5000 x   100   ask   100.5000 x   150
+BOOK     AAPL
+    ASK    100.5000 x   150
+         ------------------
+    BID     99.5000 x   100
+    BID     99.0000 x   200
+ACK      #4     AAPL  SELL LIMIT     99.5000 x   160
+TRADE    AAPL     99.5000 x   100   taker #4  maker #1
+MD       AAPL  bid    99.0000 x   200   ask    99.5000 x    60
+BOOK     AAPL
+    ASK    100.5000 x   150
+    ASK     99.5000 x    60
+         ------------------
+    BID     99.0000 x   200
+ACK      #5     AAPL  BUY  MARKET        MKT x   200
+TRADE    AAPL     99.5000 x    60   taker #5  maker #4
+TRADE    AAPL    100.5000 x   140   taker #5  maker #3
+MD       AAPL  bid    99.0000 x   200   ask   100.5000 x    10
+ACK      #6     AAPL  SELL IOC       99.0000 x   250
+TRADE    AAPL     99.0000 x   200   taker #6  maker #2
+MD       AAPL  bid                 --   ask   100.5000 x    10
+ACK      #7     MSFT  BUY  LIMIT     50.0000 x   100
+MD       MSFT  bid    50.0000 x   100   ask                 --
+ACK      #8     MSFT  BUY  LIMIT     50.0000 x   100
+MD       MSFT  bid    50.0000 x   200   ask                 --
+MODIFIED #7     MSFT     50.0000 x    50
+MD       MSFT  bid    50.0000 x   150   ask                 --
+ACK      #9     MSFT  SELL LIMIT     50.0000 x    50
+TRADE    MSFT     50.0000 x    50   taker #9  maker #7
+MD       MSFT  bid    50.0000 x   100   ask                 --
+MODIFIED #8     MSFT     51.0000 x   100
+MD       MSFT  bid    51.0000 x   100   ask                 --
+BOOK     MSFT
+         ------------------
+    BID     51.0000 x   100
+CANCELED #8     MSFT
+MD       MSFT  bid                 --   ask                 --
+REJECT   #8     UNKNOWN_ORDER       no live order with that id on this symbol
+ACK      #10    GOOG  BUY  LIMIT     10.0000 x    50
+MD       GOOG  bid    10.0000 x    50   ask                 --
+ACK      #11    GOOG  BUY  LIMIT     10.0000 x    50
+MD       GOOG  bid    10.0000 x   100   ask                 --
+ACK      #12    GOOG  SELL LIMIT     10.0000 x    80
+TRADE    GOOG     10.0000 x    50   taker #12  maker #11
+MD       GOOG  bid    10.0000 x    50   ask    10.0000 x    30
+BOOK     GOOG
+    ASK     10.0000 x    30
+         ------------------
+    BID     10.0000 x    50
+REJECT   #1     DUPLICATE_ORDER_ID  order id already used - ids are unique across all symbols
+REJECT   #20    UNKNOWN_SYMBOL      symbol was not created - see --symbols
+REJECT   #21    INVALID_PRICE       price must be greater than 0 for LIMIT and IOC orders
+REJECT   #22    INVALID_QUANTITY    quantity must be greater than 0
+REJECT   #23    INVALID_ORDER_TYPE  order type must be LIMIT, MARKET or IOC
+REJECT   #555   UNKNOWN_ORDER       no live order with that id on this symbol
+REJECT   #555   UNKNOWN_ORDER       no live order with that id on this symbol
+SNAPSHOT AAPL  -> data/aapl_snapshot.txt
+BOOK     AAPL
+    ASK    100.5000 x    10
+         ------------------
+RESTORE  AAPL  <- data/aapl_snapshot.txt
+BOOK     AAPL
+    ASK    100.5000 x    10
+         ------------------

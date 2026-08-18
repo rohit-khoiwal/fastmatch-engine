@@ -1,0 +1,51 @@
+# fastmatch sample session
+# usage: ./build/fastmatch data/sample_input.txt
+
+# --- build a resting book on AAPL
+NEW 1 100 AAPL BUY LIMIT 99.50 100
+NEW 2 100 AAPL BUY LIMIT 99.00 200
+NEW 3 200 AAPL SELL LIMIT 100.50 150
+BOOK AAPL
+
+# --- crossing limit order: partial fill, remainder rests
+NEW 4 300 AAPL SELL LIMIT 99.50 160
+BOOK AAPL
+
+# --- market order sweeps the ask side, remainder is dropped
+NEW 5 301 AAPL BUY MARKET 0 200
+
+# --- IOC: fills what it can, cancels the rest
+NEW 6 400 AAPL SELL IOC 99.00 250
+
+# --- modify: quantity decrease keeps priority, price change resets it
+NEW 7 500 MSFT BUY LIMIT 50.00 100
+NEW 8 600 MSFT BUY LIMIT 50.00 100
+MODIFY 7 MSFT 50.00 50
+NEW 9 700 MSFT SELL LIMIT 50.00 50
+MODIFY 8 MSFT 51.00 100
+BOOK MSFT
+
+# --- cancel, then cancel again (ignored gracefully)
+CANCEL 8 MSFT
+CANCEL 8 MSFT
+
+# --- self-trade prevention: client 900 skips its own resting order
+NEW 10 900 GOOG BUY LIMIT 10.00 50
+NEW 11 901 GOOG BUY LIMIT 10.00 50
+NEW 12 900 GOOG SELL LIMIT 10.00 80
+BOOK GOOG
+
+# --- error handling
+NEW 1 100 AAPL BUY LIMIT 99.50 10
+NEW 20 100 ZZZZ BUY LIMIT 10.00 10
+NEW 21 100 AAPL BUY LIMIT 0 10
+NEW 22 100 AAPL BUY LIMIT 10.00 0
+NEW 23 100 AAPL BUY STOP 10.00 10
+CANCEL 555 AAPL
+MODIFY 555 AAPL 10.00 10
+
+# --- snapshot and recovery
+SNAPSHOT AAPL data/aapl_snapshot.txt
+BOOK AAPL
+RESTORE AAPL data/aapl_snapshot.txt
+BOOK AAPL
