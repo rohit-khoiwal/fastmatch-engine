@@ -19,3 +19,8 @@ add_library(fastmatch_core
 )
 target_include_directories(fastmatch_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(fastmatch_core PUBLIC Threads::Threads)
+
+enable_testing()
+add_executable(fastmatch_tests tests/test_engine.cpp)
+target_link_libraries(fastmatch_tests PRIVATE fastmatch_core)
+add_test(NAME unit COMMAND fastmatch_tests)
