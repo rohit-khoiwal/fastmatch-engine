@@ -12,3 +12,9 @@ endif()
 add_compile_options(-Wall -Wextra)
 
 find_package(Threads REQUIRED)
+
+add_library(fastmatch_core
+  src/OrderBook.cpp
+)
+target_include_directories(fastmatch_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(fastmatch_core PUBLIC Threads::Threads)
