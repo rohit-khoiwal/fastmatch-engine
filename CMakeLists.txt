@@ -23,6 +23,9 @@ target_link_libraries(fastmatch_core PUBLIC Threads::Threads)
 add_executable(fastmatch src/main.cpp)
 target_link_libraries(fastmatch PRIVATE fastmatch_core)
 
+add_executable(fastmatch_bench src/benchmark.cpp)
+target_link_libraries(fastmatch_bench PRIVATE fastmatch_core)
+
 enable_testing()
 add_executable(fastmatch_tests tests/test_engine.cpp)
 target_link_libraries(fastmatch_tests PRIVATE fastmatch_core)
