@@ -154,7 +154,8 @@ void PrintUsage()
         "  (works both interactively and with a pipe).\n"
         "\n"
         "options:\n"
-        "  --symbols A,B,C   symbols to create      (default AAPL,MSFT,GOOG)\n"
+        "  --symbols A,B,C   symbols to create\n"
+        "                    (default ACC,RELIANCE,SBIN,ADANIPORTS)\n"
         "  --depth N         levels printed by BOOK (default 5)\n"
         "  --log FILE        append every execution to FILE\n"
         "\n"
@@ -182,8 +183,8 @@ void PrintUsage()
         "\n"
         "examples:\n"
         "  fastmatch data/sample_input.txt\n"
-        "  echo 'NEW 1 100 AAPL BUY LIMIT 99.50 10' | fastmatch\n"
-        "  fastmatch --symbols BTC,ETH --depth 3\n";
+        "  echo 'NEW 1 100 ACC BUY LIMIT 99.50 10' | fastmatch\n"
+        "  fastmatch --symbols TCS,WIPRO --depth 3\n";
 }
 
 // ---------------------------------------------------------------- parsing
@@ -381,7 +382,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
             return true;
         }
 
-        PrintOk("ACK", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 6) + Cell(vecTok[4], 5)
+        PrintOk("ACK", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 11) + Cell(vecTok[4], 5)
                            + Cell(vecTok[5], 7)
                            + PriceQty(stCmd.m_stOrder.m_nPrice, stCmd.m_stOrder.m_nQty, bMarket));
         FlushEvents();
@@ -392,7 +393,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         {
             const Qty nUnfilled = stCmd.m_stOrder.m_nQty - g_nFilledQty;
             std::cout << Paint(kAnsiDim,
-                               Ev("EXPIRED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 6)
+                               Ev("EXPIRED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 11)
                                                  + Cell(vecTok[5], 7) + "unfilled "
                                                  + std::to_string(nUnfilled)
                                                  + " cancelled - never rests on the book"))
@@ -428,7 +429,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         const EStatus eStatus = stEngine.SubmitAndWait(stCmd);
         if (eStatus == EStatus::OK)
         {
-            PrintOk("CANCELED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[2], 6));
+            PrintOk("CANCELED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[2], 11));
         }
         else
         {
@@ -475,7 +476,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         const EStatus eStatus = stEngine.SubmitAndWait(stCmd);
         if (eStatus == EStatus::OK)
         {
-            PrintOk("MODIFIED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[2], 6)
+            PrintOk("MODIFIED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[2], 11)
                                     + PriceQty(stCmd.m_nNewPrice, stCmd.m_nNewQty));
         }
         else
@@ -515,7 +516,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         const EStatus eStatus = stEngine.SaveSnapshot(vecTok[1], vecTok[2]);
         if (eStatus == EStatus::OK)
         {
-            PrintOk("SNAPSHOT", Cell(vecTok[1], 6) + "-> " + vecTok[2]);
+            PrintOk("SNAPSHOT", Cell(vecTok[1], 11) + "-> " + vecTok[2]);
         }
         else
         {
@@ -534,7 +535,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         const EStatus eStatus = stEngine.LoadSnapshot(vecTok[1], vecTok[2]);
         if (eStatus == EStatus::OK)
         {
-            PrintOk("RESTORE", Cell(vecTok[1], 6) + "<- " + vecTok[2]);
+            PrintOk("RESTORE", Cell(vecTok[1], 11) + "<- " + vecTok[2]);
         }
         else
         {
@@ -553,7 +554,7 @@ int main(int argc, char** argv)
 {
     std::string              strInputPath;
     std::string              strLogPath;
-    std::vector<std::string> vecSymbols{"AAPL", "MSFT", "GOOG"};
+    std::vector<std::string> vecSymbols{"ACC", "RELIANCE", "SBIN", "ADANIPORTS"};
     std::size_t              nDepth = 5;
 
     for (int i = 1; i < argc; ++i)
@@ -608,7 +609,7 @@ int main(int argc, char** argv)
         {
             g_nFilledQty += stTrade.m_nQty;
             g_vecEvents.push_back(Paint(
-                kAnsiCyan, Ev("TRADE", Cell(strSymbol, 6) + PriceQty(stTrade.m_nPrice, stTrade.m_nQty)
+                kAnsiCyan, Ev("TRADE", Cell(strSymbol, 11) + PriceQty(stTrade.m_nPrice, stTrade.m_nQty)
                                            + "   taker #" + std::to_string(stTrade.m_nAggressorId)
                                            + "  maker #" + std::to_string(stTrade.m_nRestingId))));
 
@@ -626,7 +627,7 @@ int main(int argc, char** argv)
         [](const tagBookTop& stTop, const std::string& strSymbol)
         {
             g_vecEvents.push_back(Paint(
-                kAnsiBlue, Ev("MD", Cell(strSymbol, 6) + "bid " + PriceQty(stTop.m_nBidPrice, stTop.m_nBidQty)
+                kAnsiBlue, Ev("MD", Cell(strSymbol, 11) + "bid " + PriceQty(stTop.m_nBidPrice, stTop.m_nBidQty)
                                         + "   ask " + PriceQty(stTop.m_nAskPrice, stTop.m_nAskQty))));
         });
 

@@ -21,9 +21,9 @@ ctest --test-dir build --output-on-failure
   producer threads                per-symbol lanes                     sinks
   ----------------                ----------------                     -----
    thread 0 ─┐        ┌──────────────────────────────────────┐
-   thread 1 ─┼─Submit─┤ ring queue AAPL → matcher → book AAPL├─┬─→ trade sink   (execution log)
+   thread 1 ─┼─Submit─┤ ring queue ACC → matcher → book ACC├─┬─→ trade sink   (execution log)
    thread 2 ─┤        ├──────────────────────────────────────┤ ├─→ market data  (top of book)
-   thread N ─┘        │ ring queue MSFT → matcher → book MSFT│ └─→ reject sink   (errors)
+   thread N ─┘        │ ring queue RELIANCE → matcher → book RELIANCE│ └─→ reject sink   (errors)
                       └──────────────────────────────────────┘
 ```
 
@@ -158,7 +158,7 @@ reported by the matching thread.
 Line-based text, so a snapshot can be read, diffed and edited by hand:
 
 ```
-SYMBOL AAPL
+SYMBOL ACC
 ORDER <id> <client> <B|S> <price> <qty> <remaining> <timestamp_ns>
 END
 ```
@@ -184,10 +184,10 @@ layout without escape codes, so scripted output stays plain and byte-stable.
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 
-./build/fastmatch                          # interactive, symbols AAPL,MSFT,GOOG
+./build/fastmatch                          # interactive, symbols ACC,RELIANCE,SBIN
 ./build/fastmatch data/sample_input.txt    # replay a script
-echo 'NEW 1 100 AAPL BUY LIMIT 99.50 10' | ./build/fastmatch      # pipe one command
-./build/fastmatch --symbols BTC,ETH --depth 3                     # your own symbols
+echo 'NEW 1 100 ACC BUY LIMIT 99.50 10' | ./build/fastmatch      # pipe one command
+./build/fastmatch --symbols TCS,WIPRO --depth 3                     # your own symbols
 ./build/fastmatch data/sample_input.txt --log exec.log            # also write an execution log
 ./build/fastmatch --help                                          # full reference
 ```
@@ -195,7 +195,7 @@ echo 'NEW 1 100 AAPL BUY LIMIT 99.50 10' | ./build/fastmatch      # pipe one com
 Interactively you get a banner and a prompt:
 
 ```
-fastmatch  symbols: AAPL MSFT GOOG  depth: 5
+fastmatch  symbols: ACC RELIANCE SBIN ADANIPORTS  depth: 5
 type HELP for commands, QUIT to exit
 
 fastmatch> 
@@ -234,14 +234,14 @@ log is complete even if the process is killed rather than shut down with `QUIT`.
 
 | Line | Meaning |
 |---|---|
-| `ACK      #4     AAPL  SELL LIMIT     99.5000 x   160` | accepted — it may still have traded, see the `TRADE` lines below it |
-| `TRADE    AAPL     99.5000 x   100   taker #4  maker #1` | a fill, **priced at the resting (maker) order** |
-| `MD       AAPL  bid    99.0000 x   200   ask    99.5000 x    60` | top of book after the change; `--` means that side is empty |
-| `CANCELED #11    MSFT` / `MODIFIED #10    MSFT     50.0000 x    40` | order removed / changed |
-| `EXPIRED  #6     AAPL  IOC    unfilled 50 cancelled…` | a MARKET or IOC remainder that found no liquidity — these types never rest |
+| `ACK      #4     ACC        SELL LIMIT     99.5000 x   160` | accepted — it may still have traded, see the `TRADE` lines below it |
+| `TRADE    ACC           99.5000 x   100   taker #4  maker #1` | a fill, **priced at the resting (maker) order** |
+| `MD       ACC        bid    99.0000 x   200   ask    99.5000 x    60` | top of book after the change; `--` means that side is empty |
+| `CANCELED #11    RELIANCE` / `MODIFIED #10    RELIANCE      50.0000 x    40` | order removed / changed |
+| `EXPIRED  #6     ACC        IOC    unfilled 50 cancelled…` | a MARKET or IOC remainder that found no liquidity — these types never rest |
 | `REJECT   #21    INVALID_PRICE       price must be greater than 0…` | refused — status code **and** the reason in plain English |
 | `ERROR    line 17  unknown command "HELLO" …` | the line itself was malformed, with what was expected |
-| `BOOK     AAPL` + ladder | depth, printed only in response to `BOOK` |
+| `BOOK     ACC` + ladder | depth, printed only in response to `BOOK` |
 
 `MD` is printed after **every** book change, so a `NEW` that trades prints `ACK`, then one `TRADE`
 per fill, then one `MD`.
@@ -250,38 +250,41 @@ per fill, then one `MD`.
 way a depth window is normally read — top of the book is the middle, not the top of the screen:
 
 ```
-BOOK     AAPL
+BOOK     ACC
     ASK    100.5000 x   150
     ASK     99.5000 x    60     <- best ask
          ------------------
     BID     99.0000 x   200     <- best bid
 ```
 
+Symbol names are padded to a fixed column, so a long ticker like `ADANIPORTS` lines up with a
+short one like `ACC`.
+
 ### 4. A session, step by step
 
-Started with `./build/fastmatch --symbols AAPL,MSFT`. Lines you type are marked `>>>`.
+Started with `./build/fastmatch --symbols ACC,RELIANCE`. Lines you type are marked `>>>`.
 
 **Build a book.** An empty book says so, then three orders rest:
 
 ```
->>> BOOK AAPL
-  BOOK     AAPL
+>>> BOOK ACC
+  BOOK     ACC
            (empty)
 
->>> NEW 1 7001 AAPL BUY LIMIT 99.50 100
-  ACK      #1     AAPL  BUY  LIMIT     99.5000 x   100
-  MD       AAPL  bid    99.5000 x   100   ask                 --
+>>> NEW 1 7001 ACC BUY LIMIT 99.50 100
+  ACK      #1     ACC        BUY  LIMIT     99.5000 x   100
+  MD       ACC        bid    99.5000 x   100   ask                 --
 
->>> NEW 2 7001 AAPL BUY LIMIT 99.00 200
-  ACK      #2     AAPL  BUY  LIMIT     99.0000 x   200
-  MD       AAPL  bid    99.5000 x   100   ask                 --      <- 99.00 sits behind 99.50
+>>> NEW 2 7001 ACC BUY LIMIT 99.00 200
+  ACK      #2     ACC        BUY  LIMIT     99.0000 x   200
+  MD       ACC        bid    99.5000 x   100   ask                 --    <- 99.00 sits behind 99.50
 
->>> NEW 3 7002 AAPL SELL LIMIT 100.50 150
-  ACK      #3     AAPL  SELL LIMIT    100.5000 x   150
-  MD       AAPL  bid    99.5000 x   100   ask   100.5000 x   150
+>>> NEW 3 7002 ACC SELL LIMIT 100.50 150
+  ACK      #3     ACC        SELL LIMIT    100.5000 x   150
+  MD       ACC        bid    99.5000 x   100   ask   100.5000 x   150
 
->>> BOOK AAPL
-  BOOK     AAPL
+>>> BOOK ACC
+  BOOK     ACC
       ASK    100.5000 x   150
            ------------------
       BID     99.5000 x   100
@@ -292,32 +295,31 @@ Started with `./build/fastmatch --symbols AAPL,MSFT`. Lines you type are marked 
 its remaining 60 rests as the new best ask:
 
 ```
->>> NEW 4 7003 AAPL SELL LIMIT 99.50 160
-  ACK      #4     AAPL  SELL LIMIT     99.5000 x   160
-  TRADE    AAPL     99.5000 x   100   taker #4  maker #1
-  MD       AAPL  bid    99.0000 x   200   ask    99.5000 x    60
+>>> NEW 4 7003 ACC SELL LIMIT 99.50 160
+  ACK      #4     ACC        SELL LIMIT     99.5000 x   160
+  TRADE    ACC           99.5000 x   100   taker #4  maker #1
+  MD       ACC        bid    99.0000 x   200   ask    99.5000 x    60
 ```
 
 **Market order.** Ignores price, sweeps levels in order, drops anything it cannot fill. Here 200
 buys eat all 60 at 99.50, then 140 of the 150 at 100.50 — note the two different trade prices:
 
 ```
->>> NEW 5 7004 AAPL BUY MARKET 0 200
-  ACK      #5     AAPL  BUY  MARKET        MKT x   200
-  TRADE    AAPL     99.5000 x    60   taker #5  maker #4
-  TRADE    AAPL    100.5000 x   140   taker #5  maker #3
-  MD       AAPL  bid    99.0000 x   200   ask   100.5000 x    10
+>>> NEW 5 7004 ACC BUY MARKET 0 200
+  ACK      #5     ACC        BUY  MARKET        MKT x   200
+  TRADE    ACC           99.5000 x    60   taker #5  maker #4
+  TRADE    ACC          100.5000 x   140   taker #5  maker #3
+  MD       ACC        bid    99.0000 x   200   ask   100.5000 x    10
 ```
 
-**IOC.** Fills what it can right now, cancels the rest — 250 offered, 200 filled, 50 discarded,
-and the bid side is left empty:
+**IOC.** Fills what it can right now, cancels the rest — 250 offered, 200 filled, 50 dropped:
 
 ```
->>> NEW 6 7005 AAPL SELL IOC 99.00 250
-  ACK      #6     AAPL  SELL IOC       99.0000 x   250
-  TRADE    AAPL     99.0000 x   200   taker #6  maker #2
-  MD       AAPL  bid                 --   ask   100.5000 x    10
-  EXPIRED  #6     AAPL  IOC    unfilled 50 cancelled - never rests on the book
+>>> NEW 6 7005 ACC SELL IOC 99.00 250
+  ACK      #6     ACC        SELL IOC       99.0000 x   250
+  TRADE    ACC           99.0000 x   200   taker #6  maker #2
+  MD       ACC        bid                 --   ask   100.5000 x    10
+  EXPIRED  #6     ACC        IOC    unfilled 50 cancelled - never rests on the book
 ```
 
 **Where did my MARKET or IOC order go?** Neither type ever rests, so anything they cannot fill
@@ -326,43 +328,43 @@ lost order, and the `EXPIRED` line names the quantity that was dropped — inclu
 a market order hits an empty book and fills nothing at all:
 
 ```
->>> NEW 1 1 AAPL BUY MARKET 0 100
-  ACK      #1     AAPL  BUY  MARKET        MKT x   100
-  MD       AAPL  bid                 --   ask                 --
-  EXPIRED  #1     AAPL  MARKET unfilled 100 cancelled - never rests on the book
+>>> NEW 1 1 ACC BUY MARKET 0 100
+  ACK      #1     ACC        BUY  MARKET        MKT x   100
+  MD       ACC        bid                 --   ask                 --
+  EXPIRED  #1     ACC        MARKET unfilled 100 cancelled - never rests on the book
 ```
 
 **Modify.** Reducing quantity keeps your place in the queue; changing price sends you to the back
 of the new level (and can trade immediately). Order 10 arrived before order 11:
 
 ```
->>> NEW 10 8001 MSFT BUY LIMIT 50.00 100
-  ACK      #10    MSFT  BUY  LIMIT     50.0000 x   100
->>> NEW 11 8002 MSFT BUY LIMIT 50.00 100
-  ACK      #11    MSFT  BUY  LIMIT     50.0000 x   100
-  MD       MSFT  bid    50.0000 x   200   ask                 --
+>>> NEW 10 8001 RELIANCE BUY LIMIT 50.00 100
+  ACK      #10    RELIANCE   BUY  LIMIT     50.0000 x   100
+>>> NEW 11 8002 RELIANCE BUY LIMIT 50.00 100
+  ACK      #11    RELIANCE   BUY  LIMIT     50.0000 x   100
+  MD       RELIANCE   bid    50.0000 x   200   ask                 --
 
->>> MODIFY 10 MSFT 50.00 40                    <- quantity down: priority kept
-  MODIFIED #10    MSFT     50.0000 x    40
-  MD       MSFT  bid    50.0000 x   140   ask                 --
+>>> MODIFY 10 RELIANCE 50.00 40                <- quantity down: priority kept
+  MODIFIED #10    RELIANCE      50.0000 x    40
+  MD       RELIANCE   bid    50.0000 x   140   ask                 --
 
->>> NEW 12 8003 MSFT SELL LIMIT 50.00 40
-  ACK      #12    MSFT  SELL LIMIT     50.0000 x    40
-  TRADE    MSFT     50.0000 x    40   taker #12  maker #10    <- order 10 still first in line
+>>> NEW 12 8003 RELIANCE SELL LIMIT 50.00 40
+  ACK      #12    RELIANCE   SELL LIMIT     50.0000 x    40
+  TRADE    RELIANCE      50.0000 x    40   taker #12  maker #10   <- order 10 still first in line
 
->>> MODIFY 11 MSFT 51.00 100                   <- price change: new timestamp, back of the queue
-  MODIFIED #11    MSFT     51.0000 x   100
-  MD       MSFT  bid    51.0000 x   100   ask                 --
+>>> MODIFY 11 RELIANCE 51.00 100               <- price change: new timestamp, back of the queue
+  MODIFIED #11    RELIANCE      51.0000 x   100
+  MD       RELIANCE   bid    51.0000 x   100   ask                 --
 ```
 
 **Cancel,** including the harmless second attempt:
 
 ```
->>> CANCEL 11 MSFT
-  CANCELED #11    MSFT
-  MD       MSFT  bid                 --   ask                 --
+>>> CANCEL 11 RELIANCE
+  CANCELED #11    RELIANCE
+  MD       RELIANCE   bid                 --   ask                 --
 
->>> CANCEL 11 MSFT
+>>> CANCEL 11 RELIANCE
   REJECT   #11    UNKNOWN_ORDER       no live order with that id on this symbol
 ```
 
@@ -371,25 +373,25 @@ of the new level (and can trade immediately). Order 10 arrived before order 11:
 Each one names the status **and** explains it; the book is untouched and the session continues.
 
 ```
->>> NEW 10 8001 MSFT BUY LIMIT 50.00 10
+>>> NEW 10 8001 RELIANCE BUY LIMIT 50.00 10
   REJECT   #10    DUPLICATE_ORDER_ID  order id already used - ids are unique across all symbols
 
->>> NEW 20 8001 TSLA BUY LIMIT 50.00 10
+>>> NEW 20 8001 INFY BUY LIMIT 50.00 10
   REJECT   #20    UNKNOWN_SYMBOL      symbol was not created - see --symbols
 
->>> NEW 21 8001 MSFT BUY LIMIT 0 10
+>>> NEW 21 8001 RELIANCE BUY LIMIT 0 10
   REJECT   #21    INVALID_PRICE       price must be greater than 0 for LIMIT and IOC orders
 
->>> NEW 22 8001 MSFT BUY LIMIT 50.00 0
+>>> NEW 22 8001 RELIANCE BUY LIMIT 50.00 0
   REJECT   #22    INVALID_QUANTITY    quantity must be greater than 0
 
->>> NEW 23 8001 MSFT BUY STOP 50.00 10
+>>> NEW 23 8001 RELIANCE BUY STOP 50.00 10
   REJECT   #23    INVALID_ORDER_TYPE  order type must be LIMIT, MARKET or IOC
 
->>> CANCEL 999 MSFT
+>>> CANCEL 999 RELIANCE
   REJECT   #999   UNKNOWN_ORDER       no live order with that id on this symbol
 
->>> MODIFY 999 MSFT 50.00 10
+>>> MODIFY 999 RELIANCE 50.00 10
   REJECT   #999   UNKNOWN_ORDER       no live order with that id on this symbol
 ```
 
@@ -399,14 +401,14 @@ Malformed lines are reported separately from rejected orders, and say what was e
 >>> HELLO WORLD
   ERROR    line 17  unknown command "HELLO" - type HELP for the command list
 
->>> NEW 1 2 AAPL BUY
+>>> NEW 1 2 ACC BUY
   ERROR    line 1   NEW takes 7 arguments:  NEW <orderid> <clientid> <symbol> <BUY|SELL> <LIMIT|MARKET|IOC> <price> <qty>
 
->>> CANCEL abc AAPL
-  ERROR    line 3   order id must be a positive integer, got "abc"
+>>> CANCEL abc ACC
+  ERROR    line 2   order id must be a positive integer, got "abc"
 
->>> NEW 9 9 AAPL BUY LIMIT abc 10
-  ERROR    line 4   price must be a decimal number, got "abc"
+>>> NEW 9 9 ACC BUY LIMIT abc 10
+  ERROR    line 3   price must be a decimal number, got "abc"
 ```
 
 ### 6. Snapshot and recovery
@@ -414,39 +416,39 @@ Malformed lines are reported separately from rejected orders, and say what was e
 `SNAPSHOT` writes the live book to a file; `RESTORE` replaces it with the file's contents.
 
 ```
->>> NEW 30 9001 AAPL BUY LIMIT 99.50 100
->>> NEW 31 9002 AAPL BUY LIMIT 99.50 50
->>> NEW 32 9003 AAPL SELL LIMIT 100.00 80
->>> SNAPSHOT AAPL /tmp/aapl.snap
-  SNAPSHOT AAPL  -> /tmp/aapl.snap
+>>> NEW 30 9001 ACC BUY LIMIT 99.50 100
+>>> NEW 31 9002 ACC BUY LIMIT 99.50 50
+>>> NEW 32 9003 ACC SELL LIMIT 100.00 80
+>>> SNAPSHOT ACC /tmp/acc.snap
+  SNAPSHOT ACC        -> /tmp/acc.snap
 
->>> CANCEL 30 AAPL                             <- now wreck the book
->>> CANCEL 32 AAPL
->>> BOOK AAPL
-  BOOK     AAPL
+>>> CANCEL 30 ACC                              <- now wreck the book
+>>> CANCEL 32 ACC
+>>> BOOK ACC
+  BOOK     ACC
            ------------------
       BID     99.5000 x    50
 
->>> RESTORE AAPL /tmp/aapl.snap
-  RESTORE  AAPL  <- /tmp/aapl.snap
->>> BOOK AAPL
-  BOOK     AAPL
+>>> RESTORE ACC /tmp/acc.snap
+  RESTORE  ACC        <- /tmp/acc.snap
+>>> BOOK ACC
+  BOOK     ACC
       ASK    100.0000 x    80                  <- all three orders are back
            ------------------
       BID     99.5000 x   150
 
->>> NEW 33 9004 AAPL SELL LIMIT 99.50 10
-  ACK      #33    AAPL  SELL LIMIT     99.5000 x    10
-  TRADE    AAPL     99.5000 x    10   taker #33  maker #30   <- and in their original queue order
+>>> NEW 33 9004 ACC SELL LIMIT 99.50 10
+  ACK      #33    ACC        SELL LIMIT     99.5000 x    10
+  TRADE    ACC           99.5000 x    10   taker #33  maker #30   <- and in their original queue order
 ```
 
 The file is plain text, so you can read or edit it:
 
 ```
-SYMBOL AAPL
-ORDER 30 9001 B 99.5000 100 100 33285171894504
-ORDER 31 9002 B 99.5000 50 50 33285572616729
-ORDER 32 9003 S 100.0000 80 80 33285973604036
+SYMBOL ACC
+ORDER 30 9001 B 99.5000 100 100 52160187291643
+ORDER 31 9002 B 99.5000 50 50 52160589086651
+ORDER 32 9003 S 100.0000 80 80 52160990708090
 END
 ```
 

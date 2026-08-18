@@ -70,7 +70,7 @@ std::string DepthText(const COrderBook& stBook)
 
 void TestTimePriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -85,7 +85,7 @@ void TestTimePriority()
 
 void TestPricePriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -103,7 +103,7 @@ void TestPricePriority()
 
 void TestAskSidePriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::SELL, EOrderType::LIMIT, Px(101), 10), vecTrades);
@@ -119,7 +119,7 @@ void TestAskSidePriority()
 
 void TestPartialFillRests()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 40), vecTrades);
@@ -138,7 +138,7 @@ void TestPartialFillRests()
 
 void TestNoCrossNoTrade()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::SELL, EOrderType::LIMIT, Px(101), 10), vecTrades);
@@ -149,7 +149,7 @@ void TestNoCrossNoTrade()
 
 void TestMarketOrder()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -173,7 +173,7 @@ void TestMarketOrder()
 
 void TestIocOrder()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -187,7 +187,7 @@ void TestIocOrder()
 
 void TestSelfTradePrevention()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 7, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -206,7 +206,7 @@ void TestSelfTradePrevention()
 
 void TestCancel()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -223,7 +223,7 @@ void TestCancel()
 
 void TestCancelCompletedOrder()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -233,7 +233,7 @@ void TestCancelCompletedOrder()
 
 void TestModifyQtyDownKeepsPriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -248,7 +248,7 @@ void TestModifyQtyDownKeepsPriority()
 
 void TestModifyQtyUpResetsPriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -263,7 +263,7 @@ void TestModifyQtyUpResetsPriority()
 
 void TestModifyPriceResetsPriority()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(99), 10), vecTrades);
@@ -278,7 +278,7 @@ void TestModifyPriceResetsPriority()
 
 void TestModifyCanTrade()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(99), 10), vecTrades);
@@ -294,7 +294,7 @@ void TestModifyCanTrade()
 
 void TestModifyErrors()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades);
@@ -305,7 +305,7 @@ void TestModifyErrors()
 
 void TestDuplicateInBook()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     CHECK(stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10), vecTrades)
@@ -316,7 +316,7 @@ void TestDuplicateInBook()
 
 void TestBookFull()
 {
-    COrderBook            stBook("AAPL", 2);
+    COrderBook            stBook("ACC", 2);
     std::vector<tagTrade> vecTrades;
 
     CHECK(stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 1), vecTrades)
@@ -331,7 +331,7 @@ void TestBookFull()
 
 void TestSnapshotRoundTrip()
 {
-    COrderBook            stBook("AAPL");
+    COrderBook            stBook("ACC");
     std::vector<tagTrade> vecTrades;
 
     stBook.Add(MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(99.5), 10), vecTrades);
@@ -342,7 +342,7 @@ void TestSnapshotRoundTrip()
     std::ostringstream ossSnap;
     stBook.SaveSnapshot(ossSnap);
 
-    COrderBook         stRestored("AAPL");
+    COrderBook         stRestored("ACC");
     std::istringstream issSnap(ossSnap.str());
     CHECK(stRestored.LoadSnapshot(issSnap) == EStatus::OK);
     CHECK(stRestored.ActiveOrders() == stBook.ActiveOrders());
@@ -360,7 +360,7 @@ void TestSnapshotRoundTrip()
 void TestEngineValidation()
 {
     CMatchingEngine stEngine;
-    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    const std::uint32_t nIdx = stEngine.AddSymbol("ACC");
     stEngine.Start();
 
     auto MakeCmd = [&](OrderId nId, EOrderType eType, Price nPrice, Qty nQty)
@@ -412,8 +412,8 @@ void TestEngineValidation()
 void TestEngineStampsOrderFields()
 {
     CMatchingEngine     stEngine;
-    stEngine.AddSymbol("AAPL");
-    const std::uint32_t nIdx = stEngine.AddSymbol("MSFT");
+    stEngine.AddSymbol("ACC");
+    const std::uint32_t nIdx = stEngine.AddSymbol("RELIANCE");
     stEngine.Start();
 
     tagCommand stCmd;
@@ -452,7 +452,7 @@ void TestEngineStampsOrderFields()
 void TestEngineInvalidOrderType()
 {
     CMatchingEngine     stEngine;
-    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    const std::uint32_t nIdx = stEngine.AddSymbol("ACC");
     stEngine.Start();
 
     tagCommand stCmd;
@@ -476,7 +476,7 @@ void TestEngineInvalidOrderType()
 void TestEngineMarketAndIoc()
 {
     CMatchingEngine     stEngine;
-    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    const std::uint32_t nIdx = stEngine.AddSymbol("ACC");
     stEngine.Start();
 
     auto Send = [&](OrderId nId, ClientId nClient, ESide eSide, EOrderType eType, Price nPrice,
@@ -495,12 +495,12 @@ void TestEngineMarketAndIoc()
 
     std::vector<tagLevelView> vecBids;
     std::vector<tagLevelView> vecAsks;
-    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(stEngine.GetDepth("ACC", 5, vecBids, vecAsks) == EStatus::OK);
     CHECK(vecBids.empty() && vecAsks.empty());  // market remainder never rested
 
     CHECK(Send(3, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 10) == EStatus::OK);
     CHECK(Send(4, 2, ESide::BUY, EOrderType::IOC, Px(100), 40) == EStatus::OK);
-    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(stEngine.GetDepth("ACC", 5, vecBids, vecAsks) == EStatus::OK);
     CHECK(vecBids.empty() && vecAsks.empty());  // IOC remainder never rested
 
     stEngine.Stop();
@@ -513,7 +513,7 @@ void TestEngineSnapshotRecovery()
 
     {
         CMatchingEngine     stEngine;
-        const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+        const std::uint32_t nIdx = stEngine.AddSymbol("ACC");
         stEngine.Start();
         for (OrderId nId = 1; nId <= 3; ++nId)
         {
@@ -525,18 +525,18 @@ void TestEngineSnapshotRecovery()
             CHECK(stEngine.SubmitAndWait(stCmd) == EStatus::OK);
         }
         stEngine.Stop();
-        CHECK(stEngine.SaveSnapshot("AAPL", strPath) == EStatus::OK);
+        CHECK(stEngine.SaveSnapshot("ACC", strPath) == EStatus::OK);
         CHECK(stEngine.SaveSnapshot("NOPE", strPath) == EStatus::UNKNOWN_SYMBOL);
     }
 
     CMatchingEngine stRecovered;
-    stRecovered.AddSymbol("AAPL");
-    CHECK(stRecovered.LoadSnapshot("AAPL", strPath) == EStatus::OK);
+    stRecovered.AddSymbol("ACC");
+    CHECK(stRecovered.LoadSnapshot("ACC", strPath) == EStatus::OK);
     CHECK(stRecovered.LoadSnapshot("NOPE", strPath) == EStatus::UNKNOWN_SYMBOL);
 
     std::vector<tagLevelView> vecBids;
     std::vector<tagLevelView> vecAsks;
-    CHECK(stRecovered.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(stRecovered.GetDepth("ACC", 5, vecBids, vecAsks) == EStatus::OK);
     CHECK(vecBids.size() == 1);
     CHECK(vecBids[0].m_nPrice == Px(99));
     CHECK(vecBids[0].m_nQty == 30);
@@ -547,8 +547,8 @@ void TestEngineSnapshotRecovery()
 void TestEngineMultiSymbolIsolation()
 {
     CMatchingEngine     stEngine;
-    const std::uint32_t nA = stEngine.AddSymbol("AAPL");
-    const std::uint32_t nB = stEngine.AddSymbol("MSFT");
+    const std::uint32_t nA = stEngine.AddSymbol("ACC");
+    const std::uint32_t nB = stEngine.AddSymbol("RELIANCE");
     stEngine.Start();
 
     auto Send = [&](std::uint32_t nSym, OrderId nId, ClientId nClient, ESide eSide, Price nPrice,
@@ -563,13 +563,13 @@ void TestEngineMultiSymbolIsolation()
 
     CHECK(Send(nA, 1, 1, ESide::BUY, Px(100), 10) == EStatus::OK);
     CHECK(Send(nB, 2, 1, ESide::BUY, Px(100), 10) == EStatus::OK);
-    // A sell on MSFT must not touch the AAPL book.
+    // A sell on RELIANCE must not touch the ACC book.
     CHECK(Send(nB, 3, 2, ESide::SELL, Px(100), 10) == EStatus::OK);
     CHECK(stEngine.TradeCount() == 1);
 
     std::vector<tagLevelView> vecBids;
     std::vector<tagLevelView> vecAsks;
-    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(stEngine.GetDepth("ACC", 5, vecBids, vecAsks) == EStatus::OK);
     CHECK(vecAsks.empty());
     CHECK(vecBids.size() == 1);
     CHECK(vecBids[0].m_nPrice == Px(100));
@@ -580,7 +580,7 @@ void TestEngineMultiSymbolIsolation()
 void TestEngineMultiProducer()
 {
     CMatchingEngine     stEngine;
-    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    const std::uint32_t nIdx = stEngine.AddSymbol("ACC");
     stEngine.Start();
 
     constexpr std::size_t kProducers = 4;
@@ -620,7 +620,7 @@ void TestEngineMultiProducer()
 
     std::vector<tagLevelView> vecBids;
     std::vector<tagLevelView> vecAsks;
-    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(stEngine.GetDepth("ACC", 5, vecBids, vecAsks) == EStatus::OK);
     CHECK(vecBids.empty() && vecAsks.empty());  // book fully cleared
     stEngine.Stop();
 }
