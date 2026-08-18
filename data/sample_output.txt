@@ -24,6 +24,7 @@ MD       AAPL  bid    99.0000 x   200   ask   100.5000 x    10
 ACK      #6     AAPL  SELL IOC       99.0000 x   250
 TRADE    AAPL     99.0000 x   200   taker #6  maker #2
 MD       AAPL  bid                 --   ask   100.5000 x    10
+EXPIRED  #6     AAPL  IOC    unfilled 50 cancelled - never rests on the book
 ACK      #7     MSFT  BUY  LIMIT     50.0000 x   100
 MD       MSFT  bid    50.0000 x   100   ask                 --
 ACK      #8     MSFT  BUY  LIMIT     50.0000 x   100

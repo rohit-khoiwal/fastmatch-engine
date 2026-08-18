@@ -37,7 +37,11 @@ bool g_bPrompt = false;  // stdin is a terminal
 std::vector<std::string> g_vecEvents;
 
 // Execution log, opened by --log. Written from the trade sink, same single-in-flight argument.
+// Flushed per line: a log that only reaches disk on a clean exit is worthless after a Ctrl-C.
 std::ofstream g_ofsLog;
+
+// Quantity filled by the command currently in flight, summed by the trade sink.
+Qty g_nFilledQty = 0;
 
 std::string Trim(std::string strText)
 {
@@ -303,6 +307,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
 
     const std::string& strCmd = vecTok[0];
     g_vecEvents.clear();
+    g_nFilledQty = 0;
 
     if (strCmd == "QUIT" || strCmd == "EXIT")
     {
@@ -367,18 +372,32 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
         stCmd.m_stOrder.m_nClientId = static_cast<ClientId>(nClientId);
 
         const bool    bMarket = stCmd.m_stOrder.m_eType == EOrderType::MARKET;
+        const bool    bRests  = stCmd.m_stOrder.m_eType == EOrderType::LIMIT;
         const EStatus eStatus = stEngine.SubmitAndWait(stCmd);
-        if (eStatus == EStatus::OK)
-        {
-            PrintOk("ACK", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 6)
-                               + Cell(vecTok[4], 5) + Cell(vecTok[5], 7)
-                               + PriceQty(stCmd.m_stOrder.m_nPrice, stCmd.m_stOrder.m_nQty, bMarket));
-        }
-        else
+        if (eStatus != EStatus::OK)
         {
             PrintReject(stCmd.m_stOrder.m_nId, eStatus);
+            FlushEvents();
+            return true;
         }
+
+        PrintOk("ACK", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 6) + Cell(vecTok[4], 5)
+                           + Cell(vecTok[5], 7)
+                           + PriceQty(stCmd.m_stOrder.m_nPrice, stCmd.m_stOrder.m_nQty, bMarket));
         FlushEvents();
+
+        // MARKET and IOC never rest, so an unfilled remainder simply disappears. Say so, or the
+        // order looks like it vanished between the ACK and the book.
+        if (!bRests && g_nFilledQty < stCmd.m_stOrder.m_nQty)
+        {
+            const Qty nUnfilled = stCmd.m_stOrder.m_nQty - g_nFilledQty;
+            std::cout << Paint(kAnsiDim,
+                               Ev("EXPIRED", IdCell(stCmd.m_stOrder.m_nId) + Cell(vecTok[3], 6)
+                                                 + Cell(vecTok[5], 7) + "unfilled "
+                                                 + std::to_string(nUnfilled)
+                                                 + " cancelled - never rests on the book"))
+                      << "\n";
+        }
         return true;
     }
 
@@ -574,7 +593,8 @@ int main(int argc, char** argv)
             std::cerr << Paint(kAnsiRed, "cannot open log file " + strLogPath) << "\n";
             return 1;
         }
-        g_ofsLog << "# ts_ns symbol price qty taker_order taker_client maker_order maker_client\n";
+        g_ofsLog << "# ts_ns symbol price qty taker_order taker_client maker_order maker_client"
+                 << std::endl;
     }
 
     CMatchingEngine stEngine;
@@ -586,6 +606,7 @@ int main(int argc, char** argv)
     stEngine.SetTradeSink(
         [](const tagTrade& stTrade, const std::string& strSymbol)
         {
+            g_nFilledQty += stTrade.m_nQty;
             g_vecEvents.push_back(Paint(
                 kAnsiCyan, Ev("TRADE", Cell(strSymbol, 6) + PriceQty(stTrade.m_nPrice, stTrade.m_nQty)
                                            + "   taker #" + std::to_string(stTrade.m_nAggressorId)
@@ -596,7 +617,8 @@ int main(int argc, char** argv)
                 g_ofsLog << stTrade.m_nTimestampNs << " " << strSymbol << " "
                          << FormatPrice(stTrade.m_nPrice) << " " << stTrade.m_nQty << " "
                          << stTrade.m_nAggressorId << " " << stTrade.m_nAggressorClient << " "
-                         << stTrade.m_nRestingId << " " << stTrade.m_nRestingClient << "\n";
+                         << stTrade.m_nRestingId << " " << stTrade.m_nRestingClient
+                         << std::endl;
             }
         });
 

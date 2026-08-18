@@ -47,7 +47,7 @@ ctest --test-dir build --output-on-failure
 | `src/main.cpp` | `fastmatch` CLI |
 | `src/benchmark.cpp` | `fastmatch_bench` load generator |
 | `tests/test_engine.cpp` | unit tests (121 assertions, 25 cases) |
-| `data/` | sample input, sample output, sample benchmark output |
+| `data/` | sample input, sample output, sample execution log, sample benchmark output |
 
 ---
 
@@ -218,7 +218,8 @@ rejected with `UNKNOWN_SYMBOL`. `QUIT` or Ctrl-D shuts the engine down cleanly.
 
 `--log FILE` appends one line per execution — `ts_ns symbol price qty taker_order taker_client
 maker_order maker_client` — for an execution log independent of the terminal output.
-`data/sample_execution.log` is the sample session's.
+`data/sample_execution.log` is the sample session's. Each line is flushed as it is written, so the
+log is complete even if the process is killed rather than shut down with `QUIT`.
 
 * **orderid** — yours to choose, and unique across *all* symbols, forever. Reusing one gets
   `DUPLICATE_ORDER_ID`.
@@ -237,6 +238,7 @@ maker_order maker_client` — for an execution log independent of the terminal o
 | `TRADE    AAPL     99.5000 x   100   taker #4  maker #1` | a fill, **priced at the resting (maker) order** |
 | `MD       AAPL  bid    99.0000 x   200   ask    99.5000 x    60` | top of book after the change; `--` means that side is empty |
 | `CANCELED #11    MSFT` / `MODIFIED #10    MSFT     50.0000 x    40` | order removed / changed |
+| `EXPIRED  #6     AAPL  IOC    unfilled 50 cancelled…` | a MARKET or IOC remainder that found no liquidity — these types never rest |
 | `REJECT   #21    INVALID_PRICE       price must be greater than 0…` | refused — status code **and** the reason in plain English |
 | `ERROR    line 17  unknown command "HELLO" …` | the line itself was malformed, with what was expected |
 | `BOOK     AAPL` + ladder | depth, printed only in response to `BOOK` |
@@ -315,6 +317,19 @@ and the bid side is left empty:
   ACK      #6     AAPL  SELL IOC       99.0000 x   250
   TRADE    AAPL     99.0000 x   200   taker #6  maker #2
   MD       AAPL  bid                 --   ask   100.5000 x    10
+  EXPIRED  #6     AAPL  IOC    unfilled 50 cancelled - never rests on the book
+```
+
+**Where did my MARKET or IOC order go?** Neither type ever rests, so anything they cannot fill
+immediately is cancelled and will never appear in `BOOK`. That is the specified behaviour, not a
+lost order, and the `EXPIRED` line names the quantity that was dropped — including the case where
+a market order hits an empty book and fills nothing at all:
+
+```
+>>> NEW 1 1 AAPL BUY MARKET 0 100
+  ACK      #1     AAPL  BUY  MARKET        MKT x   100
+  MD       AAPL  bid                 --   ask                 --
+  EXPIRED  #1     AAPL  MARKET unfilled 100 cancelled - never rests on the book
 ```
 
 **Modify.** Reducing quantity keeps your place in the queue; changing price sends you to the back
