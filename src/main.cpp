@@ -36,6 +36,9 @@ bool g_bPrompt = false;  // stdin is a terminal
 // CLI thread afterwards. Single command in flight at a time, so no lock is needed.
 std::vector<std::string> g_vecEvents;
 
+// Execution log, opened by --log. Written from the trade sink, same single-in-flight argument.
+std::ofstream g_ofsLog;
+
 std::string Trim(std::string strText)
 {
     strText.erase(strText.find_last_not_of(' ') + 1);
@@ -149,6 +152,7 @@ void PrintUsage()
         "options:\n"
         "  --symbols A,B,C   symbols to create      (default AAPL,MSFT,GOOG)\n"
         "  --depth N         levels printed by BOOK (default 5)\n"
+        "  --log FILE        append every execution to FILE\n"
         "\n"
         "commands ('#' starts a comment, blank lines are ignored):\n"
         "  NEW <orderid> <clientid> <symbol> <BUY|SELL> <LIMIT|MARKET|IOC> <price> <qty>\n"
@@ -529,6 +533,7 @@ bool HandleLine(CMatchingEngine& stEngine, const std::string& strLine, std::size
 int main(int argc, char** argv)
 {
     std::string              strInputPath;
+    std::string              strLogPath;
     std::vector<std::string> vecSymbols{"AAPL", "MSFT", "GOOG"};
     std::size_t              nDepth = 5;
 
@@ -548,6 +553,10 @@ int main(int argc, char** argv)
         {
             nDepth = static_cast<std::size_t>(std::stoul(argv[++i]));
         }
+        else if (strArg == "--log" && i + 1 < argc)
+        {
+            strLogPath = argv[++i];
+        }
         else
         {
             strInputPath = strArg;
@@ -556,6 +565,17 @@ int main(int argc, char** argv)
 
     g_bColor  = isatty(STDOUT_FILENO) != 0;
     g_bPrompt = strInputPath.empty() && isatty(STDIN_FILENO) != 0;
+
+    if (!strLogPath.empty())
+    {
+        g_ofsLog.open(strLogPath, std::ios::app);
+        if (!g_ofsLog)
+        {
+            std::cerr << Paint(kAnsiRed, "cannot open log file " + strLogPath) << "\n";
+            return 1;
+        }
+        g_ofsLog << "# ts_ns symbol price qty taker_order taker_client maker_order maker_client\n";
+    }
 
     CMatchingEngine stEngine;
     for (const std::string& strSymbol : vecSymbols)
@@ -570,6 +590,14 @@ int main(int argc, char** argv)
                 kAnsiCyan, Ev("TRADE", Cell(strSymbol, 6) + PriceQty(stTrade.m_nPrice, stTrade.m_nQty)
                                            + "   taker #" + std::to_string(stTrade.m_nAggressorId)
                                            + "  maker #" + std::to_string(stTrade.m_nRestingId))));
+
+            if (g_ofsLog.is_open())
+            {
+                g_ofsLog << stTrade.m_nTimestampNs << " " << strSymbol << " "
+                         << FormatPrice(stTrade.m_nPrice) << " " << stTrade.m_nQty << " "
+                         << stTrade.m_nAggressorId << " " << stTrade.m_nAggressorClient << " "
+                         << stTrade.m_nRestingId << " " << stTrade.m_nRestingClient << "\n";
+            }
         });
 
     stEngine.SetMarketDataSink(
