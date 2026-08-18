@@ -421,8 +421,9 @@ EStatus COrderBook::LoadSnapshot(std::istream& is)
             return EStatus::INVALID_QUANTITY;
         }
 
-        stOrder.m_eSide = strSide == "B" ? ESide::BUY : ESide::SELL;
-        stOrder.m_eType = EOrderType::LIMIT;
+        stOrder.m_eSide      = strSide == "B" ? ESide::BUY : ESide::SELL;
+        stOrder.m_eType      = EOrderType::LIMIT;
+        stOrder.m_nSymbolIdx = m_nSymbolIdx;
 
         const Index nIdx = Alloc();
         if (nIdx == kNullIdx)

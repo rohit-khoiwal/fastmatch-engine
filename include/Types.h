@@ -74,6 +74,7 @@ struct tagOrder
 {
     OrderId       m_nId          = 0;
     ClientId      m_nClientId    = 0;
+    std::uint32_t m_nSymbolIdx   = 0;  // index into the engine's symbol table
     Price         m_nPrice       = 0;
     Qty           m_nQty         = 0;
     Qty           m_nRemaining   = 0;

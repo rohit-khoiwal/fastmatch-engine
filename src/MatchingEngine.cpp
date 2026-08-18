@@ -139,6 +139,7 @@ EStatus CMatchingEngine::Submit(tagCommand& stCmd)
     {
         stCmd.m_stOrder.m_nTimestampNs = stCmd.m_nEnqueueNs;
         stCmd.m_stOrder.m_nRemaining   = stCmd.m_stOrder.m_nQty;
+        stCmd.m_stOrder.m_nSymbolIdx   = stCmd.m_nSymbolIdx;
         if (stCmd.m_stOrder.m_eType == EOrderType::MARKET)
         {
             stCmd.m_stOrder.m_nPrice = 0;
