@@ -1,5 +1,6 @@
 // Unit tests: no framework, just a CHECK macro and a non-zero exit on failure.
 
+#include <cstdio>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -406,6 +407,143 @@ void TestEngineValidation()
     stEngine.Stop();
 }
 
+// Every field the specification requires an order to carry is populated by the time the engine
+// has accepted it.
+void TestEngineStampsOrderFields()
+{
+    CMatchingEngine     stEngine;
+    stEngine.AddSymbol("AAPL");
+    const std::uint32_t nIdx = stEngine.AddSymbol("MSFT");
+    stEngine.Start();
+
+    tagCommand stCmd;
+    stCmd.m_eType      = ECmdType::NEW;
+    stCmd.m_nSymbolIdx = nIdx;
+    stCmd.m_stOrder    = MakeOrder(1, 4242, ESide::SELL, EOrderType::LIMIT, Px(100), 25);
+    stCmd.m_stOrder.m_nRemaining   = 0;  // the engine fills these in, not the caller
+    stCmd.m_stOrder.m_nTimestampNs = 0;
+
+    const std::uint64_t nBefore = NowNs();
+    CHECK(stEngine.SubmitAndWait(stCmd) == EStatus::OK);
+    const std::uint64_t nAfter = NowNs();
+
+    CHECK(stCmd.m_stOrder.m_nId == 1);
+    CHECK(stCmd.m_stOrder.m_nClientId == 4242);
+    CHECK(stCmd.m_stOrder.m_nSymbolIdx == nIdx);
+    CHECK(stCmd.m_stOrder.m_eSide == ESide::SELL);
+    CHECK(stCmd.m_stOrder.m_eType == EOrderType::LIMIT);
+    CHECK(stCmd.m_stOrder.m_nPrice == Px(100));
+    CHECK(stCmd.m_stOrder.m_nQty == 25);
+    CHECK(stCmd.m_stOrder.m_nRemaining == 25);
+    CHECK(stCmd.m_stOrder.m_nTimestampNs >= nBefore && stCmd.m_stOrder.m_nTimestampNs <= nAfter);
+
+    // A market order carries no price, whatever the caller passed.
+    tagCommand stMarket;
+    stMarket.m_eType      = ECmdType::NEW;
+    stMarket.m_nSymbolIdx = nIdx;
+    stMarket.m_stOrder    = MakeOrder(2, 1, ESide::BUY, EOrderType::MARKET, Px(999), 5);
+    stMarket.m_stOrder.m_nPrice = Px(999);
+    CHECK(stEngine.SubmitAndWait(stMarket) == EStatus::OK);
+    CHECK(stMarket.m_stOrder.m_nPrice == 0);
+
+    stEngine.Stop();
+}
+
+void TestEngineInvalidOrderType()
+{
+    CMatchingEngine     stEngine;
+    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    stEngine.Start();
+
+    tagCommand stCmd;
+    stCmd.m_eType      = ECmdType::NEW;
+    stCmd.m_nSymbolIdx = nIdx;
+    stCmd.m_stOrder    = MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10);
+    stCmd.m_stOrder.m_eType = static_cast<EOrderType>(99);  // not LIMIT, MARKET or IOC
+    CHECK(stEngine.SubmitAndWait(stCmd) == EStatus::INVALID_ORDER_TYPE);
+
+    // Rejected before it reached the book, so the id is still free.
+    tagCommand stGood;
+    stGood.m_eType      = ECmdType::NEW;
+    stGood.m_nSymbolIdx = nIdx;
+    stGood.m_stOrder    = MakeOrder(1, 1, ESide::BUY, EOrderType::LIMIT, Px(100), 10);
+    CHECK(stEngine.SubmitAndWait(stGood) == EStatus::OK);
+
+    stEngine.Stop();
+}
+
+// MARKET and IOC keep their "never rest" behaviour when driven through the engine.
+void TestEngineMarketAndIoc()
+{
+    CMatchingEngine     stEngine;
+    const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+    stEngine.Start();
+
+    auto Send = [&](OrderId nId, ClientId nClient, ESide eSide, EOrderType eType, Price nPrice,
+                    Qty nQty)
+    {
+        tagCommand stCmd;
+        stCmd.m_eType      = ECmdType::NEW;
+        stCmd.m_nSymbolIdx = nIdx;
+        stCmd.m_stOrder    = MakeOrder(nId, nClient, eSide, eType, nPrice, nQty);
+        return stEngine.SubmitAndWait(stCmd);
+    };
+
+    CHECK(Send(1, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 10) == EStatus::OK);
+    CHECK(Send(2, 2, ESide::BUY, EOrderType::MARKET, 0, 40) == EStatus::OK);
+    CHECK(stEngine.TradeCount() == 1);
+
+    std::vector<tagLevelView> vecBids;
+    std::vector<tagLevelView> vecAsks;
+    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(vecBids.empty() && vecAsks.empty());  // market remainder never rested
+
+    CHECK(Send(3, 1, ESide::SELL, EOrderType::LIMIT, Px(100), 10) == EStatus::OK);
+    CHECK(Send(4, 2, ESide::BUY, EOrderType::IOC, Px(100), 40) == EStatus::OK);
+    CHECK(stEngine.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(vecBids.empty() && vecAsks.empty());  // IOC remainder never rested
+
+    stEngine.Stop();
+}
+
+// A snapshot taken through the engine restores into a second engine.
+void TestEngineSnapshotRecovery()
+{
+    const std::string strPath = "fastmatch_test_snapshot.txt";
+
+    {
+        CMatchingEngine     stEngine;
+        const std::uint32_t nIdx = stEngine.AddSymbol("AAPL");
+        stEngine.Start();
+        for (OrderId nId = 1; nId <= 3; ++nId)
+        {
+            tagCommand stCmd;
+            stCmd.m_eType      = ECmdType::NEW;
+            stCmd.m_nSymbolIdx = nIdx;
+            stCmd.m_stOrder    = MakeOrder(nId, static_cast<ClientId>(nId), ESide::BUY,
+                                           EOrderType::LIMIT, Px(99), 10);
+            CHECK(stEngine.SubmitAndWait(stCmd) == EStatus::OK);
+        }
+        stEngine.Stop();
+        CHECK(stEngine.SaveSnapshot("AAPL", strPath) == EStatus::OK);
+        CHECK(stEngine.SaveSnapshot("NOPE", strPath) == EStatus::UNKNOWN_SYMBOL);
+    }
+
+    CMatchingEngine stRecovered;
+    stRecovered.AddSymbol("AAPL");
+    CHECK(stRecovered.LoadSnapshot("AAPL", strPath) == EStatus::OK);
+    CHECK(stRecovered.LoadSnapshot("NOPE", strPath) == EStatus::UNKNOWN_SYMBOL);
+
+    std::vector<tagLevelView> vecBids;
+    std::vector<tagLevelView> vecAsks;
+    CHECK(stRecovered.GetDepth("AAPL", 5, vecBids, vecAsks) == EStatus::OK);
+    CHECK(vecBids.size() == 1);
+    CHECK(vecBids[0].m_nPrice == Px(99));
+    CHECK(vecBids[0].m_nQty == 30);
+
+    std::remove(strPath.c_str());
+}
+
 void TestEngineMultiSymbolIsolation()
 {
     CMatchingEngine     stEngine;
@@ -510,6 +648,10 @@ int main()
     TestBookFull();
     TestSnapshotRoundTrip();
     TestEngineValidation();
+    TestEngineStampsOrderFields();
+    TestEngineInvalidOrderType();
+    TestEngineMarketAndIoc();
+    TestEngineSnapshotRecovery();
     TestEngineMultiSymbolIsolation();
     TestEngineMultiProducer();
 
